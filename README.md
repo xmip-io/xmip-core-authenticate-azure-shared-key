@@ -1,6 +1,6 @@
 # xmip-core-authenticate-azure-shared-key
 
-Authenticate by Azure Storage Shared Key, both sides: a request a Location sends signed with the account key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/IlleNilsson/xmip-core-authenticate).
+Authenticate by Azure Storage Shared Key, both sides: a request a Location sends signed with the account key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/xmip-io/xmip-core-authenticate).
 
 The string to sign is the one Azure documents for version 2009-09-19 and later, line by line:
 
@@ -23,4 +23,4 @@ The module declares its own mechanism, `azure-shared-key`, a shared secret that 
 ## Verification
 
 The included workflow is manual-only and calls the versioned shared workflow at
-`IlleNilsson/.github@v1`.
+`xmip-io/.github@v1`.

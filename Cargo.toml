@@ -3,7 +3,7 @@ name = "xmip-core-authenticate-azure-shared-key"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-authenticate-azure-shared-key"
+repository = "https://github.com/xmip-io/xmip-core-authenticate-azure-shared-key"
 description = "Authenticate by Azure Storage Shared Key, both sides: a request a Location sends signed with a Party's account key, and a far end's signed request read into a claim the gates check. A xmip-core-authenticate technology."
 publish.workspace = true
 
