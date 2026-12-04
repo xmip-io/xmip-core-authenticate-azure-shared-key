@@ -1,48 +1,26 @@
-# Xmip repository template — Rust
+# xmip-core-authenticate-azure-shared-key
 
-This repository is the starter snapshot for a Rust Xmip module repository. It is
-not an Xmip runtime capability.
+Authenticate by Azure Storage Shared Key, both sides: a request a Location sends signed with the account key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/IlleNilsson/xmip-core-authenticate).
 
-For a .NET 11 surface — the PowerShell module, the MAUI desktop GUI or the
-Blazor web GUI — use
-[xmip-template-dotnet](https://github.com/IlleNilsson/xmip-template-dotnet)
-instead. ADR-0014: those surfaces are .NET 11 over the C ABI; the command
-line is Rust, on the runtime's traits (amendments 2026-10-12 and
-2026-11-17).
+The string to sign is the one Azure documents for version 2009-09-19 and later, line by line:
 
-A repository generated from this template has independent history. Later
-template changes do not rewrite generated repositories, but for one file:
-`.github/workflows/verify.yml`, which `Sync-XmipEstate -Workflow` writes from
-here into every module, and `test/Workflow.Test.ps1` in the estate holds the
-same.
+1. the verb;
+2. eleven standard headers, in a fixed order;
+3. every `x-ms-` header, canonicalized;
+4. the resource, with its query parameters one per line.
 
-## Before implementation
+It is signed by HMAC-SHA256 under the account key.
 
-Follow [TEMPLATE_SETUP.md](TEMPLATE_SETUP.md), and item 3 first. The new
-repository must be classified and declared in the authoritative Xmip
-architecture manifest before its responsibility or dependencies are treated as
-accepted architecture.
+- **Outward**, `SharedKeyPresenter` presents an `azure-shared-key` identity in HTTP's `Authorization: SharedKey` (ADR-0019 clause 3). Its value is the account. Its secret is the account key, base64 as the portal shows it.
+- **Inward**, `SharedKeyInward` reads a far end's request into a claim. That claim carries the string to sign, computed from the request itself, and the client's signature. `SharedKeyAuthenticator` checks it against the key it holds for the account, in constant time.
 
-## Building
+A transport hands the request to both sides as one challenge (`net::http::signing`): an empty scope line, then the head as it travels. The head carries `x-ms-date` and `x-ms-version`, which the technology writes.
 
-A module builds only inside the Xmip estate. Mounted there, it is a member of
-the estate's one Cargo workspace and takes its version, edition, license,
-publish setting and lints from the estate's root `Cargo.toml`, and its
-toolchain from the root's `rust-toolchain.toml` (ADR-0016, amendment
-2026-11-27); it writes its own only where it differs.
+Shared Key signs a body's length and never its bytes. A Message is therefore signed before its first byte is read, and only TLS keeps its content from being altered on the way.
 
-## Shared governance
-
-Repository-specific licensing remains explicit in [LICENSE](LICENSE).
-Contribution, security, support, issue and pull-request defaults are inherited
-from [IlleNilsson/.github](https://github.com/IlleNilsson/.github) when they are
-not overridden locally.
+The module declares its own mechanism, `azure-shared-key`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). Until then it was the azure transport's `shared_key`. A transport keeps only what frames the signed request, and links no mechanism (ADR-0068).
 
 ## Verification
 
 The included workflow is manual-only and calls the versioned shared workflow at
-`IlleNilsson/.github@v1`. It does not run on pushes, pull requests or a
-schedule.
-
-The ordered stages are formatting, semantic analysis, linting, compilation and
-linking, and test execution. Packaging and publishing are not configured.
+`IlleNilsson/.github@v1`.
