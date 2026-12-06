@@ -18,7 +18,9 @@ A transport hands the request to both sides as one challenge (`net::http::signin
 
 Shared Key signs a body's length and never its bytes. A Message is therefore signed before its first byte is read, and only TLS keeps its content from being altered on the way.
 
-The module declares its own mechanism, `azure-shared-key`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). Until then it was the azure transport's `shared_key`. A transport keeps only what frames the signed request, and links no mechanism (ADR-0068).
+The module declares its own mechanism, `azure-shared-key`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). A transport keeps only what frames the signed request, and links no mechanism (ADR-0068).
+
+`xmip-service` links the presenter, behind `authenticate-azure-shared-key`, which the Azure Blob transport brings. The inward side serves the tests' far ends alone (open problem 33).
 
 ## Verification
 
