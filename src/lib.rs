@@ -48,7 +48,7 @@ pub mod present;
 pub use admit::{SharedKeyAuthenticator, SharedKeyInward};
 pub use present::SharedKeyPresenter;
 
-use std::fmt::Write as _;
+use std::fmt::NumBuffer;
 
 use authenticate::AuthenticateError;
 use codec::base64;
@@ -113,40 +113,47 @@ pub fn mac(key: &[u8], to_sign: &str) -> HmacSha256 {
 /// body is empty, as versions from 2015-02-21 have it.
 #[must_use]
 pub fn string_to_sign(account: &str, request: &Request, length: u64) -> String {
-    let mut lines = vec![request.method.clone()];
+    let mut out = String::with_capacity(256);
+    out.push_str(&request.method);
     for name in STANDARD_HEADERS {
-        lines.push(if name == "content-length" {
-            if length == 0 {
-                String::new()
-            } else {
-                length.to_string()
-            }
-        } else {
-            request.header_value(name).unwrap_or("").to_string()
-        });
+        out.push('\n');
+        if name != "content-length" {
+            out.push_str(request.header_value(name).unwrap_or_default());
+        } else if length != 0 {
+            out.push_str(length.format_into(&mut NumBuffer::new()));
+        }
     }
-    let mut canonical: Vec<(String, String)> = request
+    let mut canonical: Vec<(String, &str)> = request
         .headers
         .iter()
-        .map(|(name, value)| (name.to_ascii_lowercase(), value.trim().to_string()))
+        .map(|(name, value)| (name.to_ascii_lowercase(), value.trim()))
         .filter(|(name, _)| name.starts_with("x-ms-"))
         .collect();
     canonical.sort();
-    for (name, value) in canonical {
-        lines.push(format!("{name}:{value}"));
-    }
     let mut query: Vec<(String, &str)> = request
         .query
         .iter()
         .map(|(name, value)| (name.to_ascii_lowercase(), value.as_str()))
         .collect();
     query.sort();
-    let mut resource = format!("/{account}{}", request.path);
-    for (name, value) in query {
-        write!(resource, "\n{name}:{value}").expect("writing to a String cannot fail");
+    for (name, value) in canonical {
+        push_line(&mut out, &name, value);
     }
-    lines.push(resource);
-    lines.join("\n")
+    out.push_str("\n/");
+    out.push_str(account);
+    out.push_str(&request.path);
+    for (name, value) in query {
+        push_line(&mut out, &name, value);
+    }
+    out
+}
+
+/// One `name:value` line onto `out`, after the line before it.
+fn push_line(out: &mut String, name: &str, value: &str) {
+    out.push('\n');
+    out.push_str(name);
+    out.push(':');
+    out.push_str(value);
 }
 
 #[cfg(test)]
