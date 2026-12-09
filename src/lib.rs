@@ -1,4 +1,7 @@
 #![forbid(unsafe_code)]
+// A Party's bytes and text are read here: every offset, length and index is
+// checked and refused when it does not fit, never wrapped or a panic.
+#![warn(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
 //! Authenticate by Shared Key: what a request to Azure Storage carries to
 //! prove who sent it, both sides.
@@ -55,6 +58,7 @@ use codec::base64;
 use codec::digest::HmacSha256;
 use net::http::Request;
 use xcore::{Assurance, IdentityClass, Layer, Mechanism};
+use zeroize::Zeroizing;
 
 /// The scheme an `Authorization` signed by Shared Key opens with.
 pub const SCHEME: &str = "SharedKey";
@@ -87,14 +91,18 @@ pub fn mechanism() -> Mechanism {
     )
 }
 
-/// The account key `key`, as the portal shows it, decoded.
+/// The account key `key`, as the portal shows it, decoded, and overwritten
+/// as it is dropped.
 ///
 /// # Errors
 ///
 /// Where it is not base64, said without the key.
-pub fn key(key: &str) -> Result<Vec<u8>, AuthenticateError> {
-    base64::decode(key.trim())
-        .map_err(|_| AuthenticateError::new("an account key that is not base64"))
+pub fn key(key: &str) -> Result<Zeroizing<Vec<u8>>, AuthenticateError> {
+    // The decoder's refusal quotes the text it refused, here a secret.
+    let Ok(decoded) = base64::decode(key.trim()) else {
+        return Err(AuthenticateError::new("an account key that is not base64"));
+    };
+    Ok(Zeroizing::new(decoded))
 }
 
 /// The HMAC under the account key `key` over `to_sign`: finished it is the

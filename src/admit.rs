@@ -17,7 +17,6 @@ use codec::base64;
 use context::Verified;
 use identify::Presented;
 use xcore::{Mechanism, Secret};
-use zeroize::Zeroizing;
 
 use crate::{SCHEME, key, mac, string_to_sign};
 
@@ -140,13 +139,14 @@ impl Authenticator for SharedKeyAuthenticator {
         let Some(secret) = self.keys.get(&presented.value) else {
             return Ok(Verified::Refused);
         };
-        let key = Zeroizing::new(key(secret.text()).map_err(|_| {
-            AuthenticateError::new(format!(
+        // Which secret is said here, where the key's own refusal names none.
+        let Ok(key) = key(secret.text()) else {
+            return Err(AuthenticateError::new(format!(
                 "the secret '{}' held for the account '{}' is no account key: one is base64",
                 secret.name(),
                 presented.value
-            ))
-        })?);
+            )));
+        };
         let Ok(given) = base64::decode(signature) else {
             return Ok(Verified::Refused);
         };

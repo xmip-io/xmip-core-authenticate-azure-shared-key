@@ -42,12 +42,13 @@ impl Presenter for SharedKeyPresenter {
         if form != AUTHORIZATION {
             return Err(authenticate::present::unpresented(&self.mechanism(), form));
         }
-        let key = key(identity.held(SecretKind::Password, "azure-shared-key")?).map_err(|_| {
-            AuthenticateError::new(format!(
+        // Which secret is said here, where the key's own refusal names none.
+        let Ok(key) = key(identity.held(SecretKind::Password, "azure-shared-key")?) else {
+            return Err(AuthenticateError::new(format!(
                 "the secret '{}' is no account key: one is base64, as the portal shows it",
                 identity.secret.name()
-            ))
-        })?;
+            )));
+        };
         if identity.value.is_empty() {
             return Err(AuthenticateError::new(format!(
                 "Shared Key names the account a request is signed for, and the secret '{}' is \
@@ -57,7 +58,7 @@ impl Presenter for SharedKeyPresenter {
         }
         Ok(Box::new(Signing {
             account: identity.value.to_string(),
-            key: Some(Zeroizing::new(key)),
+            key: Some(key),
         }))
     }
 }

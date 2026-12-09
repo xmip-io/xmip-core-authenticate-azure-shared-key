@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
@@ -40,7 +41,7 @@ fn signed(request: Request, length: u64, key: &str) -> Request {
     else {
         panic!("a signature");
     };
-    assert!(matches!(exchange.step(&[]), Ok(Step::Done)), "said once");
+    assert_matches!(exchange.step(&[]), Ok(Step::Done), "said once");
     request.header(
         "Authorization",
         said.text().expect("the Authorization value should be text"),
@@ -96,10 +97,11 @@ fn the_string_to_sign_is_laid_out_as_azure_documents_it() {
         .body(b"UNA");
     let to_sign = string_to_sign("acct", &put, 3);
     let lines: Vec<&str> = to_sign.split('\n').collect();
-    assert_eq!(lines[3], "3", "content-length is the body's length");
-    assert_eq!(lines[5], "application/octet-stream");
-    assert_eq!(lines[12], "x-ms-blob-type:BlockBlob");
-    assert_eq!(lines[13], "/acct/orders/in%2F1.edi");
+    let line = |at: usize| lines.get(at).copied();
+    assert_eq!(line(3), Some("3"), "content-length is the body's length");
+    assert_eq!(line(5), Some("application/octet-stream"));
+    assert_eq!(line(12), Some("x-ms-blob-type:BlockBlob"));
+    assert_eq!(line(13), Some("/acct/orders/in%2F1.edi"));
 }
 
 #[test]
