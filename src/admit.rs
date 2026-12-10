@@ -100,8 +100,8 @@ impl SharedKeyAuthenticator {
     /// The same, holding `secret`, base64 as the portal shows it, as the
     /// key of `account`.
     #[must_use]
-    pub fn holding(mut self, account: &str, secret: Secret) -> Self {
-        self.keys.insert(account.to_string(), secret);
+    pub fn holding(mut self, account: impl Into<String>, secret: Secret) -> Self {
+        self.keys.insert(account.into(), secret);
         self
     }
 }
@@ -110,7 +110,7 @@ impl SharedKeyAuthenticator {
 impl fmt::Debug for SharedKeyAuthenticator {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("SharedKeyAuthenticator")
-            .field(&self.keys.keys().collect::<Vec<_>>())
+            .field(&self.keys.keys())
             .finish()
     }
 }
@@ -139,13 +139,14 @@ impl Authenticator for SharedKeyAuthenticator {
         let Some(secret) = self.keys.get(&presented.value) else {
             return Ok(Verified::Refused);
         };
-        let key = key(secret.text()).map_err(|_| {
-            AuthenticateError::new(format!(
+        // Which secret is said here, where the key's own refusal names none.
+        let Ok(key) = key(secret.text()) else {
+            return Err(AuthenticateError::new(format!(
                 "the secret '{}' held for the account '{}' is no account key: one is base64",
                 secret.name(),
                 presented.value
-            ))
-        })?;
+            )));
+        };
         let Ok(given) = base64::decode(signature) else {
             return Ok(Verified::Refused);
         };

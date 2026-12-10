@@ -1,3 +1,4 @@
+use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
@@ -13,8 +14,9 @@ const AT: &str = "Tue, 08 Sep 2026 12:00:00 GMT";
 const VERSION: &str = "2021-08-06";
 
 fn secret(value: &str) -> Secret {
-    let name = SecretName::new("party-x.azure").expect("a name");
-    Secret::new(name, SecretKind::Password, value.as_bytes().to_vec()).expect("a secret")
+    let name = SecretName::new("party-x.azure").expect("the secret's name should be valid");
+    Secret::new(name, SecretKind::Password, value.as_bytes().to_vec())
+        .expect("the key should make a secret")
 }
 
 /// `request`'s head as the presenter signs it for `acct` with `key`, its
@@ -30,13 +32,20 @@ fn signed(request: Request, length: u64, key: &str) -> Request {
             AUTHORIZATION,
             &Channel::clear(),
         )
-        .expect("presented");
-    let challenge = challenge("", &request, length).expect("written");
-    let Step::Send(said) = exchange.step(&challenge).expect("signed") else {
+        .expect("the account key should be presented");
+    let challenge =
+        challenge("", &request, length).expect("the request should be written as a challenge");
+    let Step::Send(said) = exchange
+        .step(&challenge)
+        .expect("the request should be signed")
+    else {
         panic!("a signature");
     };
-    assert!(matches!(exchange.step(&[]), Ok(Step::Done)), "said once");
-    request.header("Authorization", said.text().expect("text"))
+    assert_matches!(exchange.step(&[]), Ok(Step::Done), "said once");
+    request.header(
+        "Authorization",
+        said.text().expect("the Authorization value should be text"),
+    )
 }
 
 /// Whether a far end holding `acct`'s key [`KEY`] admits `request`, its
@@ -47,10 +56,11 @@ fn admits(request: &Request, length: u64) -> bool {
     )]);
     let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SharedKeyInward)];
     let admit = Gated::new(inward, Arc::new(gate));
-    let challenge = challenge("", request, length).expect("written");
+    let challenge =
+        challenge("", request, length).expect("the request should be written as a challenge");
     let answer = admit
         .exchange(SCHEME, &Opening::on(Channel::clear()))
-        .expect("offered")
+        .expect("Shared Key should be offered")
         .step(&challenge);
     matches!(answer, Answer::Admitted { user, .. } if user == "acct")
 }
@@ -87,10 +97,11 @@ fn the_string_to_sign_is_laid_out_as_azure_documents_it() {
         .body(b"UNA");
     let to_sign = string_to_sign("acct", &put, 3);
     let lines: Vec<&str> = to_sign.split('\n').collect();
-    assert_eq!(lines[3], "3", "content-length is the body's length");
-    assert_eq!(lines[5], "application/octet-stream");
-    assert_eq!(lines[12], "x-ms-blob-type:BlockBlob");
-    assert_eq!(lines[13], "/acct/orders/in%2F1.edi");
+    let line = |at: usize| lines.get(at).copied();
+    assert_eq!(line(3), Some("3"), "content-length is the body's length");
+    assert_eq!(line(5), Some("application/octet-stream"));
+    assert_eq!(line(12), Some("x-ms-blob-type:BlockBlob"));
+    assert_eq!(line(13), Some("/acct/orders/in%2F1.edi"));
 }
 
 #[test]
@@ -101,7 +112,7 @@ fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_with_ano
     let sent = signed(put, 3, KEY);
     assert!(
         sent.header_value("authorization")
-            .expect("signed")
+            .expect("the request should be signed")
             .starts_with("SharedKey acct:")
     );
     assert!(admits(&sent, 3));
@@ -114,7 +125,7 @@ fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_with_ano
     );
     tampered.body = b"UNA and more".to_vec();
     assert!(!admits(&tampered, 12), "the length is signed");
-    let mut tampered = sent.clone();
+    let mut tampered = sent;
     tampered.path = "/orders/in/2.edi".to_string();
     assert!(!admits(&tampered, 3));
     let other = signed(
@@ -148,14 +159,14 @@ fn a_key_that_is_not_base64_is_refused_by_its_name_and_never_printed() {
             &Channel::clear(),
         )
         .err()
-        .expect("refused");
+        .expect("a key that is not base64 should be refused");
     assert!(refused.message.contains("party-x.azure"), "{refused}");
     assert!(!refused.message.contains("not base64!"), "{refused}");
     let held = secret(KEY);
     let nobody = SharedKeyPresenter
         .present(Identity::new("", &held), AUTHORIZATION, &Channel::clear())
         .err()
-        .expect("refused");
+        .expect("a key presented for no account should be refused");
     assert!(nobody.message.contains("for none"), "{nobody}");
     let gate = SharedKeyAuthenticator::new().holding("acct", held);
     assert!(!format!("{gate:?}").contains(KEY), "never the key");
