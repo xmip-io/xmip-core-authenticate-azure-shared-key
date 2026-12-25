@@ -88,9 +88,17 @@ impl Claiming for Reading {
 #[derive(Clone, Default)]
 pub struct SharedKeyAuthenticator {
     keys: BTreeMap<String, Secret>,
+    freshness: authenticate::replay::Signed,
 }
 
 impl SharedKeyAuthenticator {
+    /// Set the clock and permitted request skew before opening the gate.
+    #[must_use]
+    pub fn with_clock(mut self, clock: authenticate::clock::Clock) -> Self {
+        self.freshness = authenticate::replay::Signed::new(clock);
+        self
+    }
+
     /// Holding no key yet.
     #[must_use]
     pub fn new() -> Self {
@@ -150,10 +158,27 @@ impl Authenticator for SharedKeyAuthenticator {
         let Ok(given) = base64::decode(signature) else {
             return Ok(Verified::Refused);
         };
-        Ok(if mac(&key, to_sign).verify(&given) {
-            Verified::Proven
-        } else {
-            Verified::Refused
-        })
+        Ok(
+            if mac(&key, to_sign).verify(&given)
+                && signed_at(to_sign).is_some_and(|at| self.freshness.admit(&given, at))
+            {
+                Verified::Proven
+            } else {
+                Verified::Refused
+            },
+        )
     }
+}
+
+fn signed_at(text: &str) -> Option<i64> {
+    let mut stamps = text
+        .lines()
+        .skip(12)
+        .take_while(|line| line.starts_with("x-ms-"))
+        .filter_map(|line| line.strip_prefix("x-ms-date:"));
+    let stamp = stamps.next()?;
+    if stamps.next().is_some() {
+        return None;
+    }
+    net::http::date::read_rfc1123(stamp)
 }

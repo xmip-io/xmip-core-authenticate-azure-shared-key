@@ -52,7 +52,9 @@ fn signed(request: Request, length: u64, key: &str) -> Request {
 /// body `length` bytes.
 fn admits(request: &Request, length: u64) -> bool {
     let gate = Proving(vec![Arc::new(
-        SharedKeyAuthenticator::new().holding("acct", secret(KEY)),
+        SharedKeyAuthenticator::new()
+            .with_clock(authenticate::clock::Clock::system(900).reading(|| 1_788_868_800))
+            .holding("acct", secret(KEY)),
     )]);
     let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SharedKeyInward)];
     let admit = Gated::new(inward, Arc::new(gate));
