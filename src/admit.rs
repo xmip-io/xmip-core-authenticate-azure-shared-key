@@ -57,7 +57,7 @@ impl Claiming for Reading {
             .map_err(|failure| AuthenticateError::new(failure.message))?;
         let request = &signing.request;
         let authorization = request
-            .header_value("authorization")
+            .header_value(codec::header::AUTHORIZATION)
             .ok_or_else(|| AuthenticateError::new("a request with no Authorization"))?;
         let (account, signature) = authorization
             .strip_prefix(SCHEME)

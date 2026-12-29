@@ -43,7 +43,7 @@ fn signed(request: Request, length: u64, key: &str) -> Request {
     };
     assert_matches!(exchange.step(&[]), Ok(Step::Done), "said once");
     request.header(
-        "Authorization",
+        codec::header::AUTHORIZATION,
         said.text().expect("the Authorization value should be text"),
     )
 }
@@ -83,7 +83,7 @@ fn the_string_to_sign_is_laid_out_as_azure_documents_it() {
         .query("restype", "container")
         .query("comp", "list")
         .query("prefix", "in/")
-        .header("Host", "blob.local")
+        .header(codec::header::HOST, "blob.local")
         .header("x-ms-version", VERSION)
         .header("x-ms-date", AT);
     assert_eq!(
@@ -94,14 +94,14 @@ fn the_string_to_sign_is_laid_out_as_azure_documents_it() {
         )
     );
     let put = Request::new("PUT", "/orders/in%2F1.edi")
-        .header("Content-Type", "application/octet-stream")
+        .header(codec::header::CONTENT_TYPE, codec::mime::OCTET_STREAM)
         .header("x-ms-blob-type", "BlockBlob")
         .body(b"UNA");
     let to_sign = string_to_sign("acct", &put, 3);
     let lines: Vec<&str> = to_sign.split('\n').collect();
     let line = |at: usize| lines.get(at).copied();
     assert_eq!(line(3), Some("3"), "content-length is the body's length");
-    assert_eq!(line(5), Some("application/octet-stream"));
+    assert_eq!(line(5), Some(codec::mime::OCTET_STREAM));
     assert_eq!(line(12), Some("x-ms-blob-type:BlockBlob"));
     assert_eq!(line(13), Some("/acct/orders/in%2F1.edi"));
 }
@@ -109,11 +109,11 @@ fn the_string_to_sign_is_laid_out_as_azure_documents_it() {
 #[test]
 fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_with_another_key() {
     let put = Request::new("PUT", "/orders/in/1.edi")
-        .header("Host", "blob.local")
+        .header(codec::header::HOST, "blob.local")
         .body(b"UNA");
     let sent = signed(put, 3, KEY);
     assert!(
-        sent.header_value("authorization")
+        sent.header_value(codec::header::AUTHORIZATION)
             .expect("the request should be signed")
             .starts_with("SharedKey acct:")
     );
@@ -137,7 +137,7 @@ fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_with_ano
     );
     assert!(!admits(&other, 3));
     assert!(!admits(&Request::new("GET", "/"), 0));
-    let bare = Request::new("GET", "/").header("Authorization", "SharedKey acct");
+    let bare = Request::new("GET", "/").header(codec::header::AUTHORIZATION, "SharedKey acct");
     assert!(!admits(&bare, 0));
 }
 
@@ -145,7 +145,7 @@ fn a_far_end_admits_a_signed_request_and_refuses_one_tampered_or_signed_with_ano
 fn a_head_signed_for_a_body_sent_as_it_is_read_is_admitted_by_its_length() {
     // Open problem 38, 2026-12-02: Shared Key signs the length, never the
     // bytes, so a Message is signed before its first byte is read.
-    let head = Request::new("PUT", "/orders/in/1.edi").header("Host", "blob.local");
+    let head = Request::new("PUT", "/orders/in/1.edi").header(codec::header::HOST, "blob.local");
     let sent = signed(head, 4096, KEY);
     assert!(admits(&sent, 4096));
     assert!(!admits(&sent, 4095));
