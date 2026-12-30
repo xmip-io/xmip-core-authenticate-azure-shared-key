@@ -37,50 +37,38 @@ impl Inward for SharedKeyInward {
     }
 
     fn open(&self, name: &str, opening: &Opening<'_>) -> Option<Box<dyn Claiming>> {
-        (name == SCHEME).then(|| {
-            Box::new(Reading {
-                named: opening.user.map(str::to_string),
-            }) as Box<dyn Claiming>
-        })
+        (name == SCHEME).then(|| opening.in_one(claimed))
     }
 }
 
-/// One request, and the account its protocol named before it, where it
-/// named one.
-struct Reading {
-    named: Option<String>,
-}
-
-impl Claiming for Reading {
-    fn step(&mut self, response: &[u8]) -> Result<Claim, AuthenticateError> {
-        let signing = net::http::signing::read(response)
-            .map_err(|failure| AuthenticateError::new(failure.message))?;
-        let request = &signing.request;
-        let authorization = request
-            .header_value(codec::header::AUTHORIZATION)
-            .ok_or_else(|| AuthenticateError::new("a request with no Authorization"))?;
-        let (account, signature) = authorization
-            .strip_prefix(SCHEME)
-            .and_then(|rest| rest.strip_prefix(' '))
-            .and_then(|rest| rest.split_once(':'))
-            .filter(|(account, signature)| !account.is_empty() && !signature.is_empty())
-            .ok_or_else(|| {
-                AuthenticateError::new(
-                    "an Authorization that is not SharedKey <account>:<signature>",
-                )
-            })?;
-        if let Some(named) = self.named.as_deref().filter(|named| *named != account) {
-            return Err(AuthenticateError::new(format!(
-                "the request is signed for '{account}' where its protocol named '{named}'"
-            )));
-        }
-        let to_sign = string_to_sign(account, request, signing.length());
-        Ok(Claim::Presented(
-            Presented::passed(crate::mechanism(), account)
-                .with_proof(TO_SIGN, to_sign)
-                .with_proof(SIGNATURE, signature),
-        ))
+/// The claim one signed request makes, of the account its protocol named
+/// before it, where it named one.
+fn claimed(named: Option<&str>, response: &[u8]) -> Result<Claim, AuthenticateError> {
+    let signing = net::http::signing::read(response)
+        .map_err(|failure| AuthenticateError::new(failure.message))?;
+    let request = &signing.request;
+    let authorization = request
+        .header_value(codec::header::AUTHORIZATION)
+        .ok_or_else(|| AuthenticateError::new("a request with no Authorization"))?;
+    let (account, signature) = authorization
+        .strip_prefix(SCHEME)
+        .and_then(|rest| rest.strip_prefix(' '))
+        .and_then(|rest| rest.split_once(':'))
+        .filter(|(account, signature)| !account.is_empty() && !signature.is_empty())
+        .ok_or_else(|| {
+            AuthenticateError::new("an Authorization that is not SharedKey <account>:<signature>")
+        })?;
+    if let Some(named) = named.filter(|named| *named != account) {
+        return Err(AuthenticateError::new(format!(
+            "the request is signed for '{account}' where its protocol named '{named}'"
+        )));
     }
+    let to_sign = string_to_sign(account, request, signing.length());
+    Ok(Claim::Presented(
+        Presented::passed(crate::mechanism(), account)
+            .with_proof(TO_SIGN, to_sign)
+            .with_proof(SIGNATURE, signature),
+    ))
 }
 
 /// The gate: an `azure-shared-key` claim checked against the account key
