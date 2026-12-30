@@ -18,9 +18,9 @@
 //!
 //! ```text
 //! lib.rs      the string to sign and its HMAC: what both sides compute
-//! present.rs  outward: a request signed (authenticate::present)
+//! present.rs  outward: a request signed (identity::authenticate::present)
 //! admit.rs    inward: a far end's request, its claim for the gates
-//!             (authenticate::admit), and the gate that checks the claim
+//!             (identity::authenticate::admit), and the gate that checks the claim
 //! ```
 //!
 //! **What a transport keeps.** A request reaches the presenter, and a far
@@ -53,9 +53,9 @@ pub use present::SharedKeyPresenter;
 
 use std::fmt::NumBuffer;
 
-use authenticate::AuthenticateError;
 use codec::base64;
 use codec::digest::HmacSha256;
+use identity::authenticate::AuthenticateError;
 use net::http::Request;
 use xcore::{Assurance, IdentityClass, Layer, Mechanism};
 use zeroize::Zeroizing;

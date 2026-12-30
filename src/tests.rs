@@ -2,8 +2,8 @@ use std::assert_matches;
 use std::sync::Arc;
 
 use super::*;
-use authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
-use authenticate::present::{Channel, Identity, Presenter, Step};
+use identity::authenticate::admit::{Admit, Answer, Gated, Inward, Opening, Proving};
+use identity::authenticate::present::{Channel, Identity, Presenter, Step};
 use net::http::signing::challenge;
 use present::AUTHORIZATION;
 use xcore::{Secret, SecretKind, SecretName};
@@ -53,7 +53,7 @@ fn signed(request: Request, length: u64, key: &str) -> Request {
 fn admits(request: &Request, length: u64) -> bool {
     let gate = Proving(vec![Arc::new(
         SharedKeyAuthenticator::new()
-            .with_clock(authenticate::clock::Clock::system(900).reading(|| 1_788_868_800))
+            .with_clock(identity::authenticate::clock::Clock::system(900).reading(|| 1_788_868_800))
             .holding("acct", secret(KEY)),
     )]);
     let inward: Vec<Arc<dyn Inward>> = vec![Arc::new(SharedKeyInward)];
@@ -71,7 +71,7 @@ fn admits(request: &Request, length: u64) -> bool {
 fn the_mechanism_is_declared_here_as_a_shared_secret_that_authenticates() {
     let declared = mechanism();
     assert_eq!(declared.name(), "azure-shared-key");
-    assert_eq!(declared.module(), "xmip-core-authenticate-azure-shared-key");
+    assert_eq!(declared.module(), "xmip-core-identity-azure-shared-key");
     assert_eq!(declared.class(), IdentityClass::SharedSecret);
     assert_eq!(declared.layer(), Layer::Transport);
     assert!(declared.authenticates());

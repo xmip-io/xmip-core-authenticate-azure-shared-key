@@ -1,6 +1,6 @@
-# xmip-core-authenticate-azure-shared-key
+# xmip-core-identity-azure-shared-key
 
-Authenticate by Azure Storage Shared Key, both sides: a request a Location sends signed with the account key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-authenticate](https://github.com/xmip-io/xmip-core-authenticate).
+Authenticate by Azure Storage Shared Key, both sides: a request a Location sends signed with the account key a Party holds, and a far end's signed request read into a claim the gates check. A technology of [xmip-core-identity](https://github.com/xmip-io/xmip-core-identity).
 
 The string to sign is the one Azure documents for version 2009-09-19 and later, line by line:
 
@@ -20,7 +20,7 @@ Shared Key signs a body's length and never its bytes. A Message is therefore sig
 
 The module declares its own mechanism, `azure-shared-key`, a shared secret that authenticates at the transport (`mechanism()`). It is the mechanism's computation in its own module (the owner, 2026-12-04: *Each authentication should be in its module aka repo*). A transport keeps only what frames the signed request, and links no mechanism (ADR-0068).
 
-`xmip-service` links the presenter, behind `authenticate-azure-shared-key`, which the Azure Blob transport brings. The inward side serves the tests' far ends alone (open problem 33).
+`xmip-service` links the presenter, behind `identity-azure-shared-key`, which the Azure Blob transport brings. The inward side serves the tests' far ends alone (open problem 33).
 
 ## Verification
 

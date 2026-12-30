@@ -8,9 +8,11 @@
 //! value, `SharedKey <account>:<signature>`. A request is signed whatever
 //! protects the channel: the key never travels.
 
-use authenticate::AuthenticateError;
-use authenticate::present::{Channel, Exchange, Form, Frame, Identity, Presenter, Said, Step};
 use codec::base64;
+use identity::authenticate::AuthenticateError;
+use identity::authenticate::present::{
+    Channel, Exchange, Form, Frame, Identity, Presenter, Said, Step,
+};
 use xcore::{Mechanism, SecretKind};
 use zeroize::Zeroizing;
 
@@ -40,7 +42,10 @@ impl Presenter for SharedKeyPresenter {
         _channel: &Channel,
     ) -> Result<Box<dyn Exchange>, AuthenticateError> {
         if form != AUTHORIZATION {
-            return Err(authenticate::present::unpresented(&self.mechanism(), form));
+            return Err(identity::authenticate::present::unpresented(
+                &self.mechanism(),
+                form,
+            ));
         }
         // Which secret is said here, where the key's own refusal names none.
         let Ok(key) = key(identity.held(SecretKind::Password, "azure-shared-key")?) else {
